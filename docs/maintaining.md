@@ -36,6 +36,7 @@ action, and on demand.
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `job-summary-selftest.yml`  | Unit tests; renders tests, rows and links, a `needs` table, a plan log with a missing file, and Playwright errors; then asserts the `overall`, `passed` and `failed` outputs (11 passed, 3 failed) |
 | `jira-comment-selftest.yml` | Unit tests; against two fake Jira servers, walks first run → edit → failure → recovery → milestone, the no-`expand` fallback, and an unreachable Jira that must only warn                          |
+| `iac-checks-selftest.yml`   | A compliant fixture passes in enforce mode; unit tests; a seeded violation (wildcard IAM in SAM and in Terraform, SQS with SSE off) must fail; exceptions with a reason and an owner unblock it |
 
 Both were green on the last merge to `main` (2026-10-10).
 
@@ -45,9 +46,9 @@ Both were green on the last merge to `main` (2026-10-10).
 2. Tag the merge commit and publish a release:
 
    ```sh
-   git tag v0.2.0 <merge-commit>
-   git push origin v0.2.0
-   gh release create v0.2.0 --generate-notes
+   git tag -a vX.Y.Z <merge-commit> -m "vX.Y.Z: …"
+   git push origin vX.Y.Z
+   gh release create vX.Y.Z --generate-notes
    ```
 
 3. Update callers by pull request. Most pin `job-summary@v0.0.1`; see
@@ -64,6 +65,10 @@ Released so far:
 | -------- | ---------- | -------------------------------------------- |
 | `v0.0.1` | 2026-10-03 | `job-summary`                                |
 | `v0.1.0` | 2026-10-05 | adds `jira-comment`; `job-summary` unchanged |
+| `v0.2.0` | 2026-12-09 | adds `iac-checks` and the reusable `iac-checks.yml`; the other two unchanged |
+
+`iac-checks.yml` names its own action by tag (`actions/iac-checks@v0.2.0`), so a release
+that changes `iac-checks` bumps that line in the same pull request, before tagging.
 
 ## Repository settings
 
@@ -75,8 +80,8 @@ Issues are enabled.
 
 | Gap                                                                         | Effect                                                                                                                                         | Fix                                                                                                                                    |
 | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| No branch protection on `main`                                              | Anyone with write access can push to `main` or move a tag that ~29 repositories depend on                                                      | Require a pull request and the two self-test checks on `main`                                                                          |
+| No branch protection on `main`                                              | Anyone with write access can push to `main` or move a tag that ~29 repositories depend on                                                      | Require a pull request and the three self-test checks on `main`                                                                        |
 | The mirror wording in `SECURITY.md`, `ISSUE_TEMPLATE/` and `dependabot.yml` | Tells outside contributors their pull requests can't be merged and that fixes land "upstream", which is not how any org repository works today | Decide whether the mirror model is still the plan; if not, rewrite the three files                                                     |
 | Dependabot defaults open no pull requests                                   | Correct for mirrors; for repositories developed here, security fixes need someone to act on the alert by hand                                  | Revisit together with the mirror wording                                                                                               |
 | Callers pin `job-summary@v0.0.1`                                            | Fine today, since `job-summary` is unchanged in `v0.1.0`; the next change to it will need ~29 repositories updated                             | Bump callers when `job-summary` next changes, or adopt a moving major tag (and accept that it can be moved)                            |
-| The org name still says _factory_                                           | The program is now called JNet Platform Foundry; every `uses:` line embeds `jnet-platform-factory`                                             | Renaming the org means updating ~142 `uses:` lines and re-registering the old name as a placeholder; see the Platform Foundry homepage |
+| Callers still write `jnet-platform-factory/.github/…`                       | The org is now `JNet-Platform-Foundry` (renamed 2026-10-11); the old name keeps resolving only while GitHub's redirect lasts                    | Move `uses:` lines to `JNet-Platform-Foundry/.github/…` as callers are next touched                                                    |

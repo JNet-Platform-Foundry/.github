@@ -1,0 +1,3 @@
+exceptions:
+  - check: CKV_AWS_63
+    reason: No owner, so this is an error and nothing is excepted.

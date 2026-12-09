@@ -1,0 +1,42 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: A stack that meets every blocking org rule.
+
+Parameters:
+  Stage:
+    Type: String
+
+Globals:
+  Function:
+    Runtime: python3.13
+    Timeout: 10
+    Environment:
+      Variables:
+        STAGE: !Ref Stage
+    Tags:
+      Application: fixture
+      Environment: !Ref Stage
+
+Resources:
+  WorkQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      SqsManagedSseEnabled: true
+
+  WorkerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub fixture-${Stage}-worker
+      CodeUri: src/
+      Handler: app.handler
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: sqs:ReceiveMessage
+              Resource: !GetAtt WorkQueue.Arn
+
+  WorkerLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/fixture-${Stage}-worker
+      RetentionInDays: 30

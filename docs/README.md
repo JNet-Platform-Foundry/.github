@@ -1,15 +1,19 @@
-# jnet-platform-factory/.github
+# JNet-Platform-Foundry/.github
 
 The organization-level repository for **JNet Platform Foundry**. It does two jobs:
 
 1. **Org defaults.** GitHub reads a repository named `.github` as the fallback for every
    other repository in the organization: its security policy, issue templates and
    Dependabot settings apply wherever a repository has none of its own, and
-   `profile/README.md` is the page shown at <https://github.com/jnet-platform-factory>.
-2. **Shared CI building blocks.** Two composite actions, called from workflows across the
-   JunctionNet, CargoNaut, WSI, Puerto VIA and Triumph organizations:
+   `profile/README.md` is the page shown at <https://github.com/JNet-Platform-Foundry>.
+2. **Shared CI building blocks.** Three composite actions and one reusable workflow, called
+   from workflows across the JunctionNet, CargoNaut, WSI, Puerto VIA and Triumph
+   organizations:
    - [`job-summary`](../actions/job-summary) — one consistent result summary per job.
    - [`jira-comment`](../actions/jira-comment) — one living CI/CD comment per Jira ticket.
+   - [`iac-checks`](../actions/iac-checks) — lint, security and org policy for
+     SAM/CloudFormation and Terraform (JNET-3054), also callable as the reusable workflow
+     `.github/workflows/iac-checks.yml`.
 
 This page is the map. Each action's own README is the reference for its inputs and
 behaviour; [maintaining.md](maintaining.md) covers tests, releases and repository settings.
@@ -18,7 +22,7 @@ behaviour; [maintaining.md](maintaining.md) covers tests, releases and repositor
 
 ```text
 .github/
-├── profile/README.md               # org page on github.com/jnet-platform-factory
+├── profile/README.md               # org page on github.com/JNet-Platform-Foundry
 ├── SECURITY.md                     # default security policy for every repo
 ├── LICENSE                         # Apache-2.0
 ├── .github/
@@ -28,19 +32,22 @@ behaviour; [maintaining.md](maintaining.md) covers tests, releases and repositor
 │   ├── dependabot.yml              # default: security alerts only, no version-bump PRs
 │   └── workflows/
 │       ├── job-summary-selftest.yml
-│       └── jira-comment-selftest.yml
+│       ├── jira-comment-selftest.yml
+│       ├── iac-checks.yml          # reusable: callers `uses:` this workflow
+│       └── iac-checks-selftest.yml
 ├── actions/
 │   ├── job-summary/                # action.yml + summary.py + tests/ (fixtures)
-│   └── jira-comment/               # action.yml + jira_comment.py + tests/ (fake Jira)
+│   ├── jira-comment/               # action.yml + jira_comment.py + tests/ (fake Jira)
+│   └── iac-checks/                 # action.yml + iac_checks.py + sam2cfn.py + org-policy.yaml + tests/
 └── docs/                           # this documentation
 ```
 
-The `.github/` folder inside the repository holds the **defaults** (and this repo's own
-self-test workflows). The `actions/` folder holds what other repositories **call**.
+The `.github/` folder inside the repository holds the **defaults**, this repo's own
+self-test workflows and the reusable `iac-checks.yml`. The `actions/` folder holds what other repositories **call**.
 
 ## The actions
 
-Both actions share one design:
+`job-summary` and `jira-comment` share one design:
 
 - **A composite action around one Python script.** They need only `python3` and `bash`,
   which every GitHub-hosted Ubuntu and macOS runner has. No `pip install`, no Docker.
@@ -56,16 +63,18 @@ Both actions share one design:
 | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
 | [`job-summary`](../actions/job-summary/README.md)   | A headline (✅ ❌ 🚫 ⏭️), a key/value table, per-job results from `needs`, JUnit and Playwright counts with each failing test's error, and Terraform/Terragrunt plan and apply counts with every resource change | Last step of a job, or a final job that summarizes the pipeline |
 | [`jira-comment`](../actions/jira-comment/README.md) | One comment per issue × repository × app × environment, edited in place on green runs; a new comment on the first run, on failure, on recovery and for milestones (production, releases)                         | After a deploy, with the ticket key from the branch name        |
+| [`iac-checks`](../actions/iac-checks/README.md) | cfn-lint, tflint and Checkov over a repo's templates and modules, one org policy (`org-policy.yaml`) for both, exceptions with a reason and an owner, a per-rule summary | A job of its own, or `uses: …/iac-checks.yml@v0.2.0` |
 
 ### Calling them
 
-Pin a released tag. The current release is **`v0.1.0`**; `main` is identical to it.
+Pin a released tag. The current release is **`v0.2.0`** (adds `iac-checks`; the other two
+actions are unchanged since `v0.1.0`).
 
 ```yaml
 - name: Summary
   if: always()
   continue-on-error: true
-  uses: jnet-platform-factory/.github/actions/job-summary@v0.1.0
+  uses: JNet-Platform-Foundry/.github/actions/job-summary@v0.1.0
   with:
     title: Deploy — ${{ inputs.stage }}
     status: ${{ job.status }}
@@ -79,7 +88,7 @@ Pin a released tag. The current release is **`v0.1.0`**; `main` is identical to 
 - name: Jira
   if: always()
   continue-on-error: true
-  uses: jnet-platform-factory/.github/actions/jira-comment@v0.1.0
+  uses: JNet-Platform-Foundry/.github/actions/jira-comment@v0.1.0
   with:
     issue-keys: ${{ needs.configure.outputs.issue_key }}
     jira-url: ${{ vars.JIRA_URL }}
@@ -88,6 +97,17 @@ Pin a released tag. The current release is **`v0.1.0`**; `main` is identical to 
     environment: DEV
     status: ${{ needs.deploy.result == 'success' && 'success' || 'failure' }}
     url: ${{ needs.deploy.outputs.url }}
+```
+
+`iac-checks` is the exception to the shared design: it installs pinned scanners
+(`checkov`, `cfn-lint`, `aws-sam-translator`, `tflint`), and **it fails the job** on a
+blocking finding, because blocking is its purpose. Its README lists the rules and which
+of them block.
+
+```yaml
+jobs:
+  iac:
+    uses: JNet-Platform-Foundry/.github/.github/workflows/iac-checks.yml@v0.2.0
 ```
 
 `jira-comment` needs a Jira API token whose account can _Add comments_ and _Edit own
@@ -125,8 +145,9 @@ copy. A repository's own file always wins.
 
 ## Related
 
-- Confluence: [jnet-platform-factory/.github — org defaults and CI actions](https://cargonaut-team.atlassian.net/wiki/spaces/PLAT/pages/1287847942)
+- Confluence: [JNet-Platform-Foundry/.github — org defaults and CI actions](https://cargonaut-team.atlassian.net/wiki/spaces/PLAT/pages/1287847942)
   in the Platform Foundry space.
 - Jira: [JNET-2998](https://cargonaut-team.atlassian.net/browse/JNET-2998) (job-summary),
   [JNET-3004](https://cargonaut-team.atlassian.net/browse/JNET-3004) (jira-comment),
-  [CRGN-274](https://cargonaut-team.atlassian.net/browse/CRGN-274) (CargoNaut adoption).
+  [CRGN-274](https://cargonaut-team.atlassian.net/browse/CRGN-274) (CargoNaut adoption),
+  [JNET-3054](https://cargonaut-team.atlassian.net/browse/JNET-3054) (iac-checks).

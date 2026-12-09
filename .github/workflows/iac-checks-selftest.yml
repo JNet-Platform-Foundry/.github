@@ -1,0 +1,50 @@
+name: iac-checks self-test
+
+on:
+  pull_request:
+    paths: ["actions/iac-checks/**", ".github/workflows/iac-checks*.yml"]
+  push:
+    branches: [main]
+    paths: ["actions/iac-checks/**", ".github/workflows/iac-checks*.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # A compliant stack passes in enforce mode. This also installs the pinned scanners
+      # the unit tests below use.
+      - name: Compliant fixture passes
+        uses: ./actions/iac-checks
+        with:
+          path: actions/iac-checks/tests/fixtures/good
+
+      - name: Unit tests
+        run: python -m unittest discover -s actions/iac-checks/tests -v
+
+      # The acceptance test: a seeded policy violation is blocked.
+      - name: Seeded violation (expected to fail)
+        id: seeded
+        continue-on-error: true
+        uses: ./actions/iac-checks
+        with:
+          path: actions/iac-checks/tests/fixtures/seeded
+
+      - name: The seeded violation was blocked
+        env:
+          OUTCOME: ${{ steps.seeded.outcome }}
+          BLOCKING: ${{ steps.seeded.outputs.blocking }}
+        run: |
+          echo "seeded: outcome=$OUTCOME blocking=$BLOCKING"
+          [ "$OUTCOME" = failure ] && [ "$BLOCKING" -gt 0 ] || { echo "::error::the seeded violation was not blocked"; exit 1; }
+
+      - name: Exceptions with a reason and an owner unblock it
+        uses: ./actions/iac-checks
+        with:
+          path: actions/iac-checks/tests/fixtures/excepted
