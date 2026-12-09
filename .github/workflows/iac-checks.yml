@@ -1,0 +1,63 @@
+name: IaC checks
+
+# The infrastructure golden-path check (JNET-3054), as a reusable workflow:
+#
+#   jobs:
+#     iac:
+#       uses: JNet-Platform-Foundry/.github/.github/workflows/iac-checks.yml@v0.2.0
+#
+# Lint, security and org policy for SAM/CloudFormation and Terraform, in one job that
+# reports in the PR checks and the job summary. The rules are in
+# actions/iac-checks/org-policy.yaml, at the version you pin here; a repo's own
+# exceptions are in its .iac-exceptions.yaml. Public, so every org can call it.
+
+on:
+  workflow_call:
+    inputs:
+      path:
+        description: Directory to scan.
+        type: string
+        default: "."
+      mode:
+        description: enforce (fail on blocking findings) or report (never fail).
+        type: string
+        default: enforce
+      exclude:
+        description: Newline-separated globs to skip.
+        type: string
+        default: ""
+    outputs:
+      blocking:
+        description: Blocking findings plus configuration errors.
+        value: ${{ jobs.iac.outputs.blocking }}
+
+permissions:
+  contents: read
+
+jobs:
+  iac:
+    name: IaC checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      blocking: ${{ steps.check.outputs.blocking }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # The action at the same release as this workflow. A release bumps both together:
+      # tag vX.Y.Z, and this line names it, so a caller pinning the workflow at a tag gets
+      # the rules and the code of that tag.
+      - id: check
+        uses: JNet-Platform-Foundry/.github/actions/iac-checks@v0.2.0
+        with:
+          path: ${{ inputs.path }}
+          mode: ${{ inputs.mode }}
+          exclude: ${{ inputs.exclude }}
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iac-checks
+          path: ${{ steps.check.outputs.report }}
+          if-no-files-found: ignore

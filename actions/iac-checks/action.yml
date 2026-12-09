@@ -1,0 +1,78 @@
+name: IaC checks
+description: >-
+  Lint, security and org-policy checks for SAM/CloudFormation and Terraform
+  (cfn-lint, tflint, Checkov), with one org policy for both and an exceptions
+  file that needs a reason and an owner. Fails on blocking findings only.
+
+inputs:
+  path:
+    description: Directory to scan, relative to the workspace.
+    default: "."
+  mode:
+    description: >-
+      enforce: fail the step on blocking findings or exception errors.
+      report: never fail; the summary still marks what would have blocked.
+    default: enforce
+  exceptions:
+    description: Exceptions file, relative to `path`.
+    default: .iac-exceptions.yaml
+  exclude:
+    description: Newline-separated globs (relative to `path`) to skip, on top of the vendored and build paths always skipped.
+    default: ""
+
+outputs:
+  blocking:
+    description: Number of blocking findings (plus configuration errors).
+    value: ${{ steps.check.outputs.blocking }}
+  report:
+    description: Path of the JSON report.
+    value: ${{ steps.check.outputs.report }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    # Pinned. A scanner upgrade changes findings, so it is a release of this action,
+    # not something a caller picks up silently.
+    - name: Install scanners
+      shell: bash
+      env:
+        TFLINT_VERSION: v0.66.0
+      run: |
+        set -euo pipefail
+        python -m pip install --quiet --disable-pip-version-check \
+          checkov==3.4.14 cfn-lint==1.62.0 aws-sam-translator==1.118.0
+        tmp="$(mktemp -d)"
+        curl -sSfL -o "$tmp/tflint_linux_amd64.zip" \
+          "https://github.com/terraform-linters/tflint/releases/download/${TFLINT_VERSION}/tflint_linux_amd64.zip"
+        curl -sSfL -o "$tmp/checksums.txt" \
+          "https://github.com/terraform-linters/tflint/releases/download/${TFLINT_VERSION}/checksums.txt"
+        (cd "$tmp" && grep ' tflint_linux_amd64.zip$' checksums.txt | sha256sum -c -)
+        unzip -q -o "$tmp/tflint_linux_amd64.zip" -d "$tmp"
+        sudo install -m 0755 "$tmp/tflint" /usr/local/bin/tflint
+        tflint --version
+
+    - id: check
+      shell: bash
+      env:
+        IAC_PATH: ${{ inputs.path }}
+        IAC_MODE: ${{ inputs.mode }}
+        IAC_EXCEPTIONS: ${{ inputs.exceptions }}
+        IAC_EXCLUDE: ${{ inputs.exclude }}
+      run: |
+        set -uo pipefail
+        args=(--root "$IAC_PATH" --mode "$IAC_MODE" --exceptions "$IAC_EXCEPTIONS"
+              --json "$RUNNER_TEMP/iac-checks.json" --summary "$GITHUB_STEP_SUMMARY")
+        while IFS= read -r g; do [ -n "$g" ] && args+=(--exclude "$g"); done <<< "$IAC_EXCLUDE"
+        rc=0
+        python "$GITHUB_ACTION_PATH/iac_checks.py" "${args[@]}" || rc=$?
+        python - "$RUNNER_TEMP/iac-checks.json" >> "$GITHUB_OUTPUT" <<'PY'
+        import json, sys
+        d = json.load(open(sys.argv[1]))
+        print(f"blocking={sum(f['blocking'] for f in d['findings']) + len(d['errors'])}")
+        PY
+        echo "report=$RUNNER_TEMP/iac-checks.json" >> "$GITHUB_OUTPUT"
+        exit "$rc"
