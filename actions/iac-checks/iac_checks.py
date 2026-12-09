@@ -249,6 +249,37 @@ def check_lambda_log_groups(cfn: dict, source: Path, root: Path, report: Report)
             line=_line_of(source, lid), tool="iac-checks"))
 
 
+IAM_POLICY_HOLDERS = {
+    "AWS::IAM::ManagedPolicy": lambda p: [p.get("PolicyDocument")],
+    "AWS::IAM::Policy": lambda p: [p.get("PolicyDocument")],
+    "AWS::IAM::Role": lambda p: [x.get("PolicyDocument") for x in p.get("Policies") or [] if isinstance(x, dict)],
+    "AWS::IAM::User": lambda p: [x.get("PolicyDocument") for x in p.get("Policies") or [] if isinstance(x, dict)],
+    "AWS::IAM::Group": lambda p: [x.get("PolicyDocument") for x in p.get("Policies") or [] if isinstance(x, dict)],
+}
+
+
+def check_wildcard_actions_cfn(cfn: dict, source: Path, root: Path, report: Report) -> None:
+    """JNET_IAM_1: no IAM policy allows Action "*".
+
+    Checkov's CKV_AWS_62/63 read inline Role/User/Group policies and AWS::IAM::Policy, but
+    not AWS::IAM::ManagedPolicy (found by the seeded-violation test PR, admin-api#445)."""
+    for lid, r in _cfn_resources(cfn).items():
+        holder = IAM_POLICY_HOLDERS.get(r.get("Type"))
+        if not holder:
+            continue
+        for doc in holder(r.get("Properties") or {}):
+            stmts = (doc or {}).get("Statement") if isinstance(doc, dict) else None
+            for st in stmts if isinstance(stmts, list) else [stmts] if isinstance(stmts, dict) else []:
+                actions = st.get("Action")
+                actions = actions if isinstance(actions, list) else [actions]
+                if st.get("Effect") == "Allow" and "*" in actions:
+                    report.findings.append(Finding(
+                        check="JNET_IAM_1", title='IAM policy allows every action (Action: "*")',
+                        file=source.relative_to(root).as_posix(), resource=f"{r['Type']}.{lid}",
+                        line=_line_of(source, lid), tool="iac-checks"))
+                    break
+
+
 def check_sqs_encryption_cfn(cfn: dict, source: Path, root: Path, report: Report) -> None:
     """JNET_ENC_1: no SQS queue turns its default encryption off.
 
@@ -454,6 +485,7 @@ def scan(root: Path, policy: Path, exceptions_file: Path, excludes: list[str]) -
         run_checkov(out, "cloudformation", root, t, report)
         check_lambda_log_groups(cfn, t, root, report)
         check_sqs_encryption_cfn(cfn, t, root, report)
+        check_wildcard_actions_cfn(cfn, t, root, report)
         if is_sam:
             check_sam_tags(t, source_doc, root, report)
     if tf_dirs:
