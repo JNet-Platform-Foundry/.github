@@ -1,0 +1,14 @@
+# Every finding the seeded template produces is covered, each with a reason and an owner.
+exceptions:
+  - check: "CKV_AWS_6[23]"   # the managed- and the inline-policy check
+    resource: "AWS::IAM::Role.AdminRole"
+    reason: Fixture - proves an exception with a reason and an owner unblocks a finding.
+    owner: platform-team
+  - check: JNET_ENC_1
+    path: template.yaml
+    reason: Fixture - path-scoped exception.
+    owner: platform-team
+    expires: 2099-12-31
+  - check: CKV_AWS_1
+    reason: Fixture - matches nothing, so it is reported as stale.
+    owner: platform-team
