@@ -64,6 +64,7 @@ rules:
       - CKV_AWS_1 # no "*:*" administrative policy
       - CKV_AWS_62 # no "*:*" administrative policy (inline)
       - CKV_AWS_63 # no "*" as a statement's action
+      - JNET_IAM_1 # no "*" action in any IAM policy, AWS::IAM::ManagedPolicy included
 
   - id: iam-resource-scope
     title: IAM write and restrictable actions are scoped to resources

@@ -49,6 +49,7 @@ class Fixtures(unittest.TestCase):
         self.assertIn(("CKV_AWS_63", "AWS::IAM::Role.AdminRole"), got)           # SAM/CloudFormation
         self.assertIn(("CKV_AWS_63", "aws_iam_policy.everything"), got)          # Terraform, same rule
         self.assertIn(("JNET_ENC_1", "AWS::SQS::Queue.PlainQueue"), got)
+        self.assertIn(("JNET_IAM_1", "AWS::IAM::ManagedPolicy.EverythingPolicy"), got)
         self.assertIn("❌", summary)
         self.assertIn("Blocking findings", summary)
 
@@ -61,7 +62,7 @@ class Fixtures(unittest.TestCase):
     def test_exceptions_with_reason_and_owner_unblock_and_stale_ones_are_reported(self):
         rc, report, summary = run("excepted")
         self.assertEqual(rc, 0, blocking(report))
-        self.assertEqual(sum(bool(f["excepted_by"]) for f in report["findings"]), 3)
+        self.assertEqual(sum(bool(f["excepted_by"]) for f in report["findings"]), 4)
         self.assertEqual(len(report["stale_exceptions"]), 1)
         self.assertIn("matched nothing", summary)
 

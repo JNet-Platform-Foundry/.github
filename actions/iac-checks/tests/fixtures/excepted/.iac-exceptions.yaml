@@ -4,6 +4,10 @@ exceptions:
     resource: "AWS::IAM::Role.AdminRole"
     reason: Fixture - proves an exception with a reason and an owner unblocks a finding.
     owner: platform-team
+  - check: JNET_IAM_1
+    resource: "AWS::IAM::Role.AdminRole"
+    reason: Fixture - our own check, excepted the same way as Checkov's.
+    owner: platform-team
   - check: JNET_ENC_1
     path: template.yaml
     reason: Fixture - path-scoped exception.

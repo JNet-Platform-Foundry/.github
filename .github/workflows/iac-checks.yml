@@ -4,7 +4,7 @@ name: IaC checks
 #
 #   jobs:
 #     iac:
-#       uses: JNet-Platform-Foundry/.github/.github/workflows/iac-checks.yml@v0.2.0
+#       uses: JNet-Platform-Foundry/.github/.github/workflows/iac-checks.yml@v0.2.1
 #
 # Lint, security and org policy for SAM/CloudFormation and Terraform, in one job that
 # reports in the PR checks and the job summary. The rules are in
@@ -48,7 +48,7 @@ jobs:
       # tag vX.Y.Z, and this line names it, so a caller pinning the workflow at a tag gets
       # the rules and the code of that tag.
       - id: check
-        uses: JNet-Platform-Foundry/.github/actions/iac-checks@v0.2.0
+        uses: JNet-Platform-Foundry/.github/actions/iac-checks@v0.2.1
         with:
           path: ${{ inputs.path }}
           mode: ${{ inputs.mode }}

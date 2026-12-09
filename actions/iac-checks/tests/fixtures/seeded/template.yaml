@@ -22,6 +22,17 @@ Resources:
                 Action: "*"
                 Resource: "*"
 
+  # no-wildcard-iam on a managed policy, which Checkov's CKV_AWS_62/63 do not read (JNET_IAM_1)
+  EverythingPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: "*"
+            Resource: "*"
+
   # encryption-at-rest: SQS without encryption (CKV_AWS_27)
   PlainQueue:
     Type: AWS::SQS::Queue

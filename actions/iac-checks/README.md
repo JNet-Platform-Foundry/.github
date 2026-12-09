@@ -24,14 +24,14 @@ As a reusable workflow, which adds a job named **IaC checks** to the PR checks:
 ```yaml
 jobs:
   iac:
-    uses: JNet-Platform-Foundry/.github/.github/workflows/iac-checks.yml@v0.2.0
+    uses: JNet-Platform-Foundry/.github/.github/workflows/iac-checks.yml@v0.2.1
 ```
 
 Or as a step in a job of your own:
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: JNet-Platform-Foundry/.github/actions/iac-checks@v0.2.0
+- uses: JNet-Platform-Foundry/.github/actions/iac-checks@v0.2.1
   with:
     mode: enforce # or report: never fails, still shows what would block
     exclude: |
@@ -50,7 +50,7 @@ check. Blocking findings are also `::error` annotations on the PR.
 | ------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------- |
 | No public buckets or data stores                  | yes         | RDS, ECR, KMS, MQ, Redshift, DMS, Lambda, snapshots, SQS policy, S3 access points                                 |
 | Data stores are encrypted at rest                 | yes         | EBS, OpenSearch, RDS, EFS, Kinesis, Redshift, DocumentDB, Aurora; `JNET_ENC_1` SQS does not turn SSE-SQS off |
-| No wildcard IAM                                   | yes         | `CKV_AWS_1`, `CKV_AWS_62`, `CKV_AWS_63`                                                                           |
+| No wildcard IAM                                   | yes         | `CKV_AWS_1`, `CKV_AWS_62`, `CKV_AWS_63`; `JNET_IAM_1` any IAM policy with `Action: \"*\"`, managed policies included                                                                           |
 | Lambda runtimes are supported                     | yes         | `CKV_AWS_363`                                                                                                     |
 | Templates and modules pass lint                   | errors only | cfn-lint `E*`, tflint errors                                                                                      |
 | S3 buckets set every Block Public Access flag     | not yet     | `CKV_AWS_53`–`56`                                                                                                 |
